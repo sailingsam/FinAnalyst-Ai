@@ -1,0 +1,41 @@
+# Root-level catch-all (each subproject also has its own .gitignore)
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+.next/
+out/
+
+# Env files
+.env
+.env.local
+.env.*.local
+.env.production
+backend/.env
+frontend/.env*
+!**/.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# OS / Editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Misc local scratch / IDE
+*.tsbuildinfo
+.vercel/
+.railway/
+
+# Sensitive files specific to this project
+pascodes
+
+# Assignment brief — not for public repo
+Tech Assignment Guidelines.md
