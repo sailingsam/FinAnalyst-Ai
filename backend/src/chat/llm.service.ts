@@ -12,15 +12,34 @@ export interface LLMResponse {
   latencyMs: number;
 }
 
+type Provider = 'openai' | 'gemini';
+
 @Injectable()
 export class LLMService {
   private readonly logger = new Logger(LLMService.name);
-  private apiKey: string;
-  private modelName: string;
+  private provider: Provider;
+  private openaiKey?: string;
+  private openaiModel?: string;
+  private geminiKey?: string;
+  private geminiModel?: string;
 
   constructor(private configService: ConfigService) {
-    this.apiKey = this.configService.get<string>('openai.apiKey')!;
-    this.modelName = this.configService.get<string>('openai.chatModel')!;
+    this.openaiKey = this.configService.get<string>('openai.apiKey');
+    this.openaiModel = this.configService.get<string>('openai.chatModel');
+    this.geminiKey = this.configService.get<string>('gemini.apiKey');
+    this.geminiModel = this.configService.get<string>('gemini.model');
+
+    // Prefer OpenAI when its key is set; fall back to Gemini otherwise.
+    if (this.openaiKey) {
+      this.provider = 'openai';
+    } else if (this.geminiKey) {
+      this.provider = 'gemini';
+    } else {
+      throw new Error(
+        'No LLM provider configured: set OPENAI_API_KEY or GEMINI_API_KEY',
+      );
+    }
+    this.logger.log(`LLM provider: ${this.provider}`);
   }
 
   async chat(
@@ -31,50 +50,106 @@ export class LLMService {
     const startTime = Date.now();
 
     try {
-      const messages = [
-        { role: 'system', content: systemPrompt },
-        ...conversationHistory.map((m) => ({
-          role: m.role === 'assistant' ? 'assistant' : 'user',
-          content: m.content,
-        })),
-        { role: 'user', content: userMessage },
-      ];
+      const result =
+        this.provider === 'openai'
+          ? await this.callOpenAI(systemPrompt, userMessage, conversationHistory)
+          : await this.callGemini(systemPrompt, userMessage, conversationHistory);
 
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: this.modelName,
-          messages,
-          temperature: 0.3,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`OpenAI API failed: ${response.status} ${errorText}`);
-      }
-
-      const result: any = await response.json();
-      const latencyMs = Date.now() - startTime;
-
-      return {
-        content: result.choices[0].message.content,
-        tokenUsage: {
-          promptTokens: result.usage?.prompt_tokens || 0,
-          completionTokens: result.usage?.completion_tokens || 0,
-          totalTokens: result.usage?.total_tokens || 0,
-        },
-        model: this.modelName,
-        latencyMs,
-      };
+      return { ...result, latencyMs: Date.now() - startTime };
     } catch (error: any) {
       this.logger.error(`LLM chat failed: ${error.message}`);
       throw error;
     }
+  }
+
+  private async callOpenAI(
+    systemPrompt: string,
+    userMessage: string,
+    conversationHistory: { role: string; content: string }[],
+  ): Promise<Omit<LLMResponse, 'latencyMs'>> {
+    const messages = [
+      { role: 'system', content: systemPrompt },
+      ...conversationHistory.map((m) => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: m.content,
+      })),
+      { role: 'user', content: userMessage },
+    ];
+
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.openaiKey}`,
+      },
+      body: JSON.stringify({
+        model: this.openaiModel,
+        messages,
+        temperature: 0.3,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`OpenAI API failed: ${response.status} ${errorText}`);
+    }
+
+    const result: any = await response.json();
+    return {
+      content: result.choices[0].message.content,
+      tokenUsage: {
+        promptTokens: result.usage?.prompt_tokens || 0,
+        completionTokens: result.usage?.completion_tokens || 0,
+        totalTokens: result.usage?.total_tokens || 0,
+      },
+      model: this.openaiModel!,
+    };
+  }
+
+  private async callGemini(
+    systemPrompt: string,
+    userMessage: string,
+    conversationHistory: { role: string; content: string }[],
+  ): Promise<Omit<LLMResponse, 'latencyMs'>> {
+    // Gemini uses {role: 'user'|'model', parts:[{text}]} and a separate systemInstruction
+    const contents = [
+      ...conversationHistory.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      })),
+      { role: 'user', parts: [{ text: userMessage }] },
+    ];
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.geminiModel}:generateContent?key=${this.geminiKey}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature: 0.3 },
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Gemini API failed: ${response.status} ${errorText}`);
+    }
+
+    const result: any = await response.json();
+    const content =
+      result.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') ||
+      '';
+    const usage = result.usageMetadata || {};
+    return {
+      content,
+      tokenUsage: {
+        promptTokens: usage.promptTokenCount || 0,
+        completionTokens: usage.candidatesTokenCount || 0,
+        totalTokens: usage.totalTokenCount || 0,
+      },
+      model: this.geminiModel!,
+    };
   }
 
   async analyzeFinancialData(

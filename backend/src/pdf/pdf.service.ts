@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../common/supabase/supabase.service';
 import { EmbeddingService } from '../embedding/embedding.service';
 import { ChunkerService } from './chunker.service';
@@ -8,12 +9,19 @@ const { PDFParse } = require('pdf-parse');
 @Injectable()
 export class PdfService {
   private readonly logger = new Logger(PdfService.name);
+  private readonly embeddingsEnabled: boolean;
 
   constructor(
     private supabaseService: SupabaseService,
     private embeddingService: EmbeddingService,
     private chunkerService: ChunkerService,
-  ) {}
+    private configService: ConfigService,
+  ) {
+    this.embeddingsEnabled = this.configService.get<boolean>('embeddings.enabled') !== false;
+    if (!this.embeddingsEnabled) {
+      this.logger.warn('SKIP_EMBEDDINGS=true — PDF chunks will be stored without vectors (text search only)');
+    }
+  }
 
   async uploadAndProcess(
     file: Express.Multer.File,
@@ -119,11 +127,13 @@ export class PdfService {
       const texts = batch.map((c) => c.content);
 
       let embeddings: (number[] | null)[] = batch.map(() => null);
-      try {
-        embeddings = await this.embeddingService.embedBatch(texts);
-      } catch (err: any) {
-        embeddingFailures++;
-        this.logger.warn(`[${documentId}] Embedding batch failed, storing chunks without vectors: ${err.message}`);
+      if (this.embeddingsEnabled) {
+        try {
+          embeddings = await this.embeddingService.embedBatch(texts);
+        } catch (err: any) {
+          embeddingFailures++;
+          this.logger.warn(`[${documentId}] Embedding batch failed, storing chunks without vectors: ${err.message}`);
+        }
       }
 
       const inserts = batch.map((chunk, j) => ({

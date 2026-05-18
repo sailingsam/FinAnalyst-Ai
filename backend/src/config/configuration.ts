@@ -13,6 +13,9 @@ export default () => ({
   fmp: {
     apiKey: process.env.FMP_API_KEY,
   },
+  embeddings: {
+    enabled: process.env.SKIP_EMBEDDINGS !== 'true',
+  },
   openai: {
     apiKey: process.env.OPENAI_API_KEY,
     embeddingModel: process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small',
