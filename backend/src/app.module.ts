@@ -13,6 +13,7 @@ import { PdfModule } from './pdf/pdf.module';
 import { EmbeddingModule } from './embedding/embedding.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { EvalModule } from './eval/eval.module';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { EvalModule } from './eval/eval.module';
     AnalyticsModule,
     EvalModule,
   ],
+  controllers: [HealthController],
   providers: [
     {
       provide: APP_INTERCEPTOR,
