@@ -10,8 +10,8 @@ Built as a tech assignment.
 
 | | URL |
 |---|---|
-| Frontend | _to be deployed (Vercel)_ |
-| Backend | _to be deployed (Render)_ |
+| Frontend | https://finanalyst-ai.vercel.app |
+| Backend | https://finanalyst-ai.onrender.com |
 | GitHub | https://github.com/sailingsam/FinAnalyst-Ai |
 
 ### Demo credentials
@@ -44,7 +44,7 @@ This setup demonstrates the assignment's access-control requirement: a Group Own
 | Token analytics | Done | Per-message tracking in `token_analytics` table + dashboard |
 | Traceability of every request | Done | Tracing interceptor logs every API call; messages store references + tokens + latency |
 | Multi-turn conversation memory | Done | Conversation history passed to LLM on every turn |
-| Public deployment | Pending | Vercel (frontend) + Render (backend) |
+| Public deployment | Done | Vercel (frontend) + Render (backend) |
 
 ---
 
