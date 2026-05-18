@@ -31,6 +31,13 @@ const COMMON_PASSWORD = 'Reliance@123';
 // Reliance group companies instead so the demo shows real financial data.
 const USERS = [
   {
+    email: 'admin@finanalyst.com',
+    full_name: 'Platform Admin',
+    role: 'admin',
+    // admin role bypasses access checks at app level — no per-company grant needed
+    accessTarget: null,
+  },
+  {
     email: 'ambani@reliance.com',
     full_name: 'Mukesh Ambani',
     role: 'group_owner',
@@ -337,6 +344,10 @@ async function main() {
   console.log('\n[3/4] Assigning hierarchical access...');
   for (const u of USERS) {
     console.log(`  ${u.email} (${u.role}):`);
+    if (!u.accessTarget) {
+      console.log('    → no per-company grant (admin bypasses)');
+      continue;
+    }
     await setAccess(userIds[u.email], u.accessTarget);
   }
 
@@ -349,7 +360,7 @@ async function main() {
   console.log('  Password for all: ' + COMMON_PASSWORD);
   for (const u of USERS) {
     const t: any = u.accessTarget;
-    const target = t.group || t.company || (t.companies || []).join(' + ');
+    const target = !t ? 'EVERYTHING (admin bypass)' : (t.group || t.company || (t.companies || []).join(' + '));
     console.log(`  ${u.role.padEnd(12)} | ${u.email.padEnd(30)} | sees: ${target}`);
   }
   console.log('\nLogin and verify each user sees only their authorized data.');

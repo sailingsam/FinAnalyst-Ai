@@ -11,8 +11,6 @@ import {
 } from '@nestjs/common';
 import { CompanyService } from './company.service';
 import { AuthGuard } from '../auth/auth.guard';
-import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
 
 @Controller('company')
 @UseGuards(AuthGuard)
@@ -77,30 +75,4 @@ export class CompanyController {
     return company;
   }
 
-  @Post('group')
-  @UseGuards(RolesGuard)
-  @Roles('admin')
-  async createGroup(@Body() body: { name: string; description?: string }) {
-    return this.companyService.createCompanyGroup(body.name, body.description);
-  }
-
-  @Post('access')
-  @UseGuards(RolesGuard)
-  @Roles('admin')
-  async assignAccess(
-    @Body()
-    body: {
-      user_id: string;
-      company_id?: string;
-      company_group_id?: string;
-      access_level?: string;
-    },
-  ) {
-    return this.companyService.assignAccess(
-      body.user_id,
-      body.company_id,
-      body.company_group_id,
-      body.access_level,
-    );
-  }
 }

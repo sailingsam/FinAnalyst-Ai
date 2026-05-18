@@ -12,7 +12,6 @@ import {
   FileText,
   BarChart3,
   ShieldCheck,
-  Users,
   LogOut,
 } from 'lucide-react';
 
@@ -24,7 +23,6 @@ const navItems = [
 ];
 
 const adminItems = [
-  { href: '/dashboard/admin/users', label: 'Manage Users', icon: Users },
   { href: '/dashboard/admin/evals', label: 'Evaluations', icon: ShieldCheck },
 ];
 

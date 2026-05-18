@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { SupabaseService } from '../common/supabase/supabase.service';
 import { LLMService } from '../chat/llm.service';
+import { FinanceService } from '../finance/finance.service';
 
 @Injectable()
 export class EvalService {
@@ -9,6 +10,7 @@ export class EvalService {
   constructor(
     private supabaseService: SupabaseService,
     private llmService: LLMService,
+    private financeService: FinanceService,
   ) {}
 
   async addTestCase(
@@ -37,10 +39,7 @@ export class EvalService {
   async runEvals(companyId?: string) {
     const client = this.supabaseService.getAdminClient();
 
-    let query = client
-      .from('evals')
-      .select('*')
-      .is('actual_answer', null);
+    let query = client.from('evals').select('*');
 
     if (companyId) {
       query = query.eq('company_id', companyId);
@@ -53,11 +52,9 @@ export class EvalService {
 
     for (const testCase of testCases || []) {
       try {
-        // Get financial data for the company
-        const { data: financialData } = await client
-          .from('financial_data')
-          .select('*')
-          .eq('company_id', testCase.company_id);
+        const financialSummary = await this.financeService.getFinancialSummary(
+          testCase.company_id,
+        );
 
         const { data: company } = await client
           .from('companies')
@@ -67,7 +64,7 @@ export class EvalService {
 
         const response = await this.llmService.analyzeFinancialData(
           company?.name || 'Company',
-          financialData || [],
+          financialSummary,
           testCase.question,
         );
 
@@ -143,13 +140,19 @@ For analytical answers, check if key insights are present.`,
     return scoreMatch ? Math.min(1, Math.max(0, parseFloat(scoreMatch[1]))) : 0;
   }
 
+  async deleteCase(id: string) {
+    const client = this.supabaseService.getAdminClient();
+    const { error } = await client.from('evals').delete().eq('id', id);
+    if (error) throw new BadRequestException(error.message);
+    return { ok: true };
+  }
+
   async getResults(companyId?: string) {
     const client = this.supabaseService.getAdminClient();
 
     let query = client
       .from('evals')
       .select('*, companies(name)')
-      .not('actual_answer', 'is', null)
       .order('run_at', { ascending: false });
 
     if (companyId) {
@@ -159,12 +162,14 @@ For analytical answers, check if key insights are present.`,
     const { data, error } = await query;
     if (error) throw new BadRequestException(error.message);
 
+    const runCases = (data || []).filter((e) => e.actual_answer !== null);
     const avgScore =
-      (data || []).reduce((sum, e) => sum + (e.score || 0), 0) /
-      ((data || []).length || 1);
+      runCases.reduce((sum, e) => sum + (e.score || 0), 0) /
+      (runCases.length || 1);
 
     return {
       totalEvals: data?.length || 0,
+      runEvals: runCases.length,
       averageScore: avgScore,
       results: data,
     };

@@ -88,19 +88,6 @@ export class CompanyService {
     return data;
   }
 
-  async createCompanyGroup(name: string, description?: string) {
-    const client = this.supabaseService.getAdminClient();
-
-    const { data, error } = await client
-      .from('company_groups')
-      .insert({ name, description })
-      .select()
-      .single();
-
-    if (error) throw new BadRequestException(error.message);
-    return data;
-  }
-
   async assignAccess(userId: string, companyId?: string, companyGroupId?: string, accessLevel: string = 'view') {
     const client = this.supabaseService.getAdminClient();
 

@@ -1,15 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { evalApi } from '@/lib/api';
+import { evalApi, companyApi } from '@/lib/api';
 import { Topbar } from '@/components/layout/Topbar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Play, Plus, CheckCircle, XCircle } from 'lucide-react';
+import { Loader2, Play, Plus, CheckCircle, XCircle, Trash2 } from 'lucide-react';
 
 export default function EvalsPage() {
   const [results, setResults] = useState<any>(null);
@@ -22,9 +21,14 @@ export default function EvalsPage() {
   const [companyId, setCompanyId] = useState('');
   const [evalType, setEvalType] = useState('factual');
   const [addLoading, setAddLoading] = useState(false);
+  const [companies, setCompanies] = useState<Array<{ id: string; name: string }>>([]);
 
   useEffect(() => {
     fetchResults();
+    companyApi.getMyCompanies().then(({ data }) => {
+      setCompanies(data || []);
+      if (data?.length && !companyId) setCompanyId(data[0].id);
+    });
   }, []);
 
   const fetchResults = async () => {
@@ -48,6 +52,16 @@ export default function EvalsPage() {
       console.error('Failed to run evals:', error);
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this test case?')) return;
+    try {
+      await evalApi.deleteCase(id);
+      await fetchResults();
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Failed to delete');
     }
   };
 
@@ -104,8 +118,10 @@ export default function EvalsPage() {
           <div className="mb-6 grid gap-4 md:grid-cols-3">
             <Card>
               <CardContent className="p-6 text-center">
-                <p className="text-sm text-muted-foreground">Total Evaluations</p>
-                <p className="text-3xl font-bold">{results.totalEvals || 0}</p>
+                <p className="text-sm text-muted-foreground">Test Cases (run / total)</p>
+                <p className="text-3xl font-bold">
+                  {results.runEvals || 0} / {results.totalEvals || 0}
+                </p>
               </CardContent>
             </Card>
             <Card>
@@ -121,11 +137,11 @@ export default function EvalsPage() {
                 <p className="text-sm text-muted-foreground">Pass Rate (&gt;80%)</p>
                 <p className="text-3xl font-bold text-green-600">
                   {results.results
-                    ? (
-                        (results.results.filter((r: any) => r.score >= 0.8).length /
-                          (results.results.length || 1)) *
-                        100
-                      ).toFixed(0)
+                    ? (() => {
+                        const run = results.results.filter((r: any) => r.actual_answer !== null);
+                        const passed = run.filter((r: any) => r.score >= 0.8).length;
+                        return ((passed / (run.length || 1)) * 100).toFixed(0);
+                      })()
                     : 0}
                   %
                 </p>
@@ -146,13 +162,22 @@ export default function EvalsPage() {
             <CardContent>
               <form onSubmit={handleAddCase} className="space-y-3">
                 <div className="space-y-1">
-                  <Label>Company ID</Label>
-                  <Input
+                  <Label>Company</Label>
+                  <select
                     value={companyId}
                     onChange={(e) => setCompanyId(e.target.value)}
-                    placeholder="company-uuid"
+                    className="w-full rounded-md border px-3 py-2 text-sm"
                     required
-                  />
+                  >
+                    {companies.length === 0 && (
+                      <option value="">Loading companies...</option>
+                    )}
+                    {companies.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="space-y-1">
                   <Label>Question</Label>
@@ -215,24 +240,39 @@ export default function EvalsPage() {
                             </Badge>
                           </div>
                           <div className="flex items-center gap-2">
-                            {result.score >= 0.8 ? (
-                              <CheckCircle className="h-5 w-5 text-green-500" />
+                            {result.actual_answer === null ? (
+                              <Badge variant="secondary">Pending</Badge>
                             ) : (
-                              <XCircle className="h-5 w-5 text-red-500" />
+                              <>
+                                {result.score >= 0.8 ? (
+                                  <CheckCircle className="h-5 w-5 text-green-500" />
+                                ) : (
+                                  <XCircle className="h-5 w-5 text-red-500" />
+                                )}
+                                <span className={`font-bold ${getScoreColor(result.score)}`}>
+                                  {(result.score * 100).toFixed(0)}%
+                                </span>
+                              </>
                             )}
-                            <span className={`font-bold ${getScoreColor(result.score)}`}>
-                              {(result.score * 100).toFixed(0)}%
-                            </span>
+                            <button
+                              onClick={() => handleDelete(result.id)}
+                              className="ml-2 rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                              title="Delete test case"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
                           </div>
                         </div>
                         <div className="mt-2 grid gap-2 text-sm md:grid-cols-2">
                           <div>
                             <p className="font-medium text-muted-foreground">Expected:</p>
-                            <p className="line-clamp-2">{result.expected_answer}</p>
+                            <p className="whitespace-pre-wrap">{result.expected_answer}</p>
                           </div>
                           <div>
                             <p className="font-medium text-muted-foreground">Actual:</p>
-                            <p className="line-clamp-2">{result.actual_answer}</p>
+                            <p className="whitespace-pre-wrap text-muted-foreground">
+                              {result.actual_answer || 'Not yet run — click "Run All Evals" to generate'}
+                            </p>
                           </div>
                         </div>
                       </div>

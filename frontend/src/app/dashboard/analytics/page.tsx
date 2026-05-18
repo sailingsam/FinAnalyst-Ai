@@ -85,6 +85,13 @@ export default function AnalyticsPage() {
     <>
       <Topbar title="Token Analytics" />
       <div className="p-6">
+        {/* Section header */}
+        <div className="mb-4">
+          <h2 className="text-lg font-semibold">Your Token Usage</h2>
+          <p className="text-sm text-muted-foreground">
+            Tokens consumed by your own chat sessions. Admins can see all users below.
+          </p>
+        </div>
         {/* Summary Cards */}
         <div className="mb-8 grid gap-4 md:grid-cols-4">
           <Card>

@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
+  Param,
   Body,
   Query,
   UseGuards,
@@ -43,5 +45,10 @@ export class EvalController {
   @Get('results')
   async getResults(@Query('company_id') companyId?: string) {
     return this.evalService.getResults(companyId);
+  }
+
+  @Delete(':id')
+  async deleteCase(@Param('id') id: string) {
+    return this.evalService.deleteCase(id);
   }
 }

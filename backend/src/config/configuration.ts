@@ -8,8 +8,7 @@ export default () => ({
   gemini: {
     apiKey: process.env.GEMINI_API_KEY,
     model: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
-    embeddingModel:
-      process.env.GEMINI_EMBEDDING_MODEL || 'text-embedding-004',
+    embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || 'text-embedding-004',
   },
   fmp: {
     apiKey: process.env.FMP_API_KEY,
@@ -20,6 +19,8 @@ export default () => ({
     chatModel: process.env.OPENAI_CHAT_MODEL || 'gpt-4o-mini',
   },
   cors: {
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: (process.env.FRONTEND_URL || 'http://localhost:3000')
+      .split(',')
+      .map((o) => o.trim()),
   },
 });

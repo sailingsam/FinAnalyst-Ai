@@ -49,9 +49,6 @@ export const companyApi = {
   getById: (id: string) => api.get(`/company/${id}`),
   getGroups: () => api.get('/company/groups'),
   create: (data: any) => api.post('/company', data),
-  createGroup: (name: string, description?: string) =>
-    api.post('/company/group', { name, description }),
-  assignAccess: (data: any) => api.post('/company/access', data),
 };
 
 // Finance
@@ -110,9 +107,10 @@ export const analyticsApi = {
 export const evalApi = {
   addCase: (data: any) => api.post('/eval/add-case', data),
   run: (companyId?: string) =>
-    api.post('/eval/run', null, { params: { company_id: companyId } }),
+    api.post('/eval/run', {}, { params: { company_id: companyId } }),
   getResults: (companyId?: string) =>
     api.get('/eval/results', { params: { company_id: companyId } }),
+  deleteCase: (id: string) => api.delete(`/eval/${id}`),
 };
 
 export default api;
